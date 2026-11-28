@@ -23,6 +23,7 @@ from src.api.bot_keyboards import (
     build_reminders_message,
 )
 from src.db.user_settings import (
+    MAX_REMINDERS,
     add_reminder,
     get_reminders,
     get_user_settings_id,
@@ -126,7 +127,7 @@ async def handle_callback(
 
         if result == AddReminderResult.LIMIT_REACHED:
             try:
-                await query.edit_message_text(text="⚠️ Maximum 5 reminders reached.")
+                await query.edit_message_text(text=f"⚠️ Maximum {MAX_REMINDERS} reminders reached.")
             except TelegramError:
                 logger.exception("Failed to edit max reminders message")
             return

@@ -98,7 +98,7 @@ def update_timezone(telegram_chat_id: str, timezone_str: str) -> None:
     ).execute()
 
 
-MAX_REMINDERS = 5
+MAX_REMINDERS = 12
 
 
 def get_reminders(user_settings_id: str) -> list[ReminderRow]:
@@ -124,7 +124,7 @@ def get_reminders(user_settings_id: str) -> list[ReminderRow]:
 def add_reminder(user_settings_id: str, time_str: str) -> AddReminderResult | bool:
     """Add a reminder time for a user.
 
-    Enforces the maximum of 5 reminders per user.
+    Enforces the maximum of MAX_REMINDERS reminders per user.
 
     Args:
         user_settings_id: The user_settings UUID.

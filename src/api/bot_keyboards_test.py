@@ -59,10 +59,10 @@ class TestBuildRemindersMessage:
         assert len(remove_btns) == 2
 
     def test_max_reminders_hides_add(self) -> None:
-        """Should not show 'Add reminder' when at 5 reminders."""
+        """Should not show 'Add reminder' when at 12 reminders."""
         reminders = cast(
             list[ReminderRow],
-            [{"id": f"r{i}", "time": f"{i:02d}:00:00"} for i in range(5)],
+            [{"id": f"r{i}", "time": f"{i:02d}:00:00"} for i in range(12)],
         )
         _, keyboard = build_reminders_message(reminders, "aaa")
         buttons = [btn for row in keyboard.inline_keyboard for btn in row]

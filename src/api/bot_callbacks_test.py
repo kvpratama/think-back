@@ -259,7 +259,7 @@ async def test_handle_callback_add_reminder_shows_limit_reached_message(
 
     mock_query.edit_message_text.assert_called_once()
     text = mock_query.edit_message_text.call_args.kwargs.get("text", "")
-    assert "Maximum 5 reminders reached" in text
+    assert "Maximum 12 reminders reached" in text
 
 
 async def test_handle_callback_add_reminder_shows_db_error_message(
