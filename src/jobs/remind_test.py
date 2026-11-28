@@ -363,6 +363,43 @@ class TestSendReminder:
         text = mock_bot.send_message.call_args.kwargs["text"]
         assert "—" not in text
 
+    async def test_omits_insight_section_when_insight_is_none(self) -> None:
+        mock_bot_class = MagicMock()
+        mock_bot = MagicMock()
+        mock_bot.send_message = AsyncMock()
+        mock_bot_class.return_value = mock_bot
+
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "SUPABASE_URL": "https://test.supabase.co",
+                    "SUPABASE_KEY": "test-key",
+                    "DATABASE_URL": "postgresql://user:pass@localhost:5432/db",
+                    "TELEGRAM_BOT_TOKEN": "test-token",
+                    "OPENAI_API_KEY": "test-key",
+                    "GEMINI_API_KEY": "test-key",
+                },
+            ),
+            patch("src.jobs.remind.Bot", mock_bot_class),
+        ):
+            from src.jobs.remind import send_reminder
+
+            await send_reminder(
+                chat_id="123456",
+                content="Some quote",
+                source="Author",
+                insight=None,
+                question="Fallback question?",
+            )
+
+        text = mock_bot.send_message.call_args.kwargs["text"]
+        assert "Some quote" in text
+        assert "Author" in text
+        assert "Insight" not in text
+        assert "Take a moment" in text
+        assert "Fallback question?" in text
+
 
 class TestUpdateMemory:
     """Tests for update_memory()."""
@@ -503,3 +540,62 @@ class TestMain:
             await main()
 
         mock_select.assert_not_called()
+
+    async def test_sends_fallback_reminder_when_generate_insight_fails(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        from src.jobs.remind import FALLBACK_QUESTION, main
+
+        fake_memory = {
+            "id": "mem-1",
+            "content": "A great quote",
+            "source": "Author",
+            "created_at": "2026-04-01T00:00:00+00:00",
+            "last_reviewed_at": None,
+            "review_count": 0,
+        }
+        mock_graph = MagicMock()
+
+        with (
+            patch(
+                "src.jobs.remind.get_due_users",
+                return_value=[("chat-123", "settings-1")],
+            ),
+            patch(
+                "src.jobs.remind.select_memory",
+                return_value=fake_memory,
+            ),
+            patch(
+                "src.jobs.remind.generate_insight",
+                new_callable=AsyncMock,
+                side_effect=RuntimeError("LLM unavailable"),
+            ) as mock_generate,
+            patch(
+                "src.jobs.remind.send_reminder",
+                new_callable=AsyncMock,
+                return_value="🧠 A thought to revisit\n\nA great quote",
+            ) as mock_send,
+            patch("src.jobs.remind.update_memory") as mock_update,
+            patch(
+                "src.jobs.remind.abuild_reminder_graph",
+                new_callable=AsyncMock,
+                return_value=mock_graph,
+            ),
+            patch(
+                "src.jobs.remind.record_reminder_in_thread", new_callable=AsyncMock
+            ) as mock_record,
+        ):
+            caplog.set_level("ERROR")
+            await main()
+
+        mock_generate.assert_called_once_with(content="A great quote", source="Author")
+        mock_send.assert_called_once_with(
+            chat_id="chat-123",
+            content="A great quote",
+            source="Author",
+            insight=None,
+            question=FALLBACK_QUESTION,
+        )
+        mock_record.assert_called_once()
+        mock_update.assert_called_once_with(memory_id="mem-1", review_count=0)
+        assert any("Failed to generate insight" in record.message for record in caplog.records)

@@ -25,6 +25,8 @@ from src.db.client import get_supabase_client
 
 logger = logging.getLogger(__name__)
 
+FALLBACK_QUESTION = "How does this apply to what you're working on right now?"
+
 
 def get_due_users(now: datetime | None = None) -> list[tuple[str, str]]:
     """Find users whose reminder time matches the current hour.
@@ -203,20 +205,20 @@ async def send_reminder(
     chat_id: str,
     content: str,
     source: str | None,
-    insight: str,
-    question: str,
+    insight: str | None = None,
+    question: str | None = None,
 ) -> str:
     """Send a formatted reminder message via Telegram.
 
-    Formats the memory, insight, and question as an HTML message
-    and sends it to the specified Telegram chat.
+    Formats the memory, optional insight, and optional question as an HTML
+    message and sends it to the specified Telegram chat.
 
     Args:
         chat_id: The Telegram chat ID to send to.
         content: The original memory content (quote/highlight).
         source: Optional attribution (author, book, newsletter).
-        insight: The AI-generated insight.
-        question: The AI-generated reflective question.
+        insight: Optional AI-generated insight. Omitted when None.
+        question: Optional reflective question. Omitted when None.
 
     Returns:
         The formatted message text that was sent.
@@ -230,8 +232,8 @@ async def send_reminder(
     # Sanitize all user/LLM-generated content to prevent HTML injection
     safe_content = sanitize_for_telegram_html(content)
     safe_source = sanitize_for_telegram_html(source) if source else None
-    safe_insight = sanitize_for_telegram_html(insight)
-    safe_question = sanitize_for_telegram_html(question)
+    safe_insight = sanitize_for_telegram_html(insight) if insight else None
+    safe_question = sanitize_for_telegram_html(question) if question else None
 
     title = [
         "🧠 A thought to revisit",
@@ -245,16 +247,22 @@ async def send_reminder(
     ]
     if safe_source:
         parts.append(f"<i>— {safe_source}</i>")
-    parts.extend(
-        [
-            "",
-            "💡 <b>Insight</b>",
-            f"{safe_insight}",
-            "",
-            "❓ <b>Take a moment</b>",
-            f"{safe_question}",
-        ]
-    )
+    if safe_insight:
+        parts.extend(
+            [
+                "",
+                "💡 <b>Insight</b>",
+                f"{safe_insight}",
+            ]
+        )
+    if safe_question:
+        parts.extend(
+            [
+                "",
+                "❓ <b>Take a moment</b>",
+                f"{safe_question}",
+            ]
+        )
 
     text = "\n".join(parts)
 
@@ -365,14 +373,26 @@ async def main() -> None:
             if not isinstance(review_count, int):
                 raise TypeError(f"Expected review_count to be int, got {type(review_count)}")
 
-            insight_resp = await generate_insight(content=content, source=source)
+            insight: str | None = None
+            question: str = FALLBACK_QUESTION
+            try:
+                insight_resp = await generate_insight(content=content, source=source)
+                insight = insight_resp.insight
+                question = insight_resp.question
+            except Exception:
+                logger.exception(
+                    "Failed to generate insight for memory %s (chat_id=%s); "
+                    "sending fallback reminder",
+                    memory_id,
+                    chat_id,
+                )
 
             reminder_text = await send_reminder(
                 chat_id=chat_id,
                 content=content,
                 source=source,
-                insight=insight_resp.insight,
-                question=insight_resp.question,
+                insight=insight,
+                question=question,
             )
 
             await record_reminder_in_thread(
