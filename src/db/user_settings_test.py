@@ -176,7 +176,7 @@ class TestAddReminder:
         from src.db.user_settings import AddReminderResult, add_reminder
 
         chain = mock_supabase.table.return_value.select.return_value.eq.return_value
-        chain.execute.return_value.data = [{"id": f"r{i}"} for i in range(5)]
+        chain.execute.return_value.data = [{"id": f"r{i}"} for i in range(12)]
 
         with patch("src.db.user_settings.get_supabase_client", return_value=mock_supabase):
             result = add_reminder("aaa", "14:00")
@@ -205,7 +205,7 @@ class TestAddReminder:
         from src.db.user_settings import AddReminderResult, add_reminder
 
         chain = mock_supabase.table.return_value.select.return_value.eq.return_value
-        chain.execute.return_value.data = [{"id": f"r{i}"} for i in range(5)]
+        chain.execute.return_value.data = [{"id": f"r{i}"} for i in range(12)]
 
         with patch("src.db.user_settings.get_supabase_client", return_value=mock_supabase):
             result = add_reminder("aaa", "14:00")

@@ -101,7 +101,7 @@
 
 - `/start` - Initialize your account and set timezone (interactive setup)
 - `/help` - Show available commands
-- `/reminders` - Add or remove reminder times (up to 3 per day)
+- `/reminders` - Add or remove reminder times (up to 12 per day)
 - `/timezone` - Update your timezone
 
 All configuration is done through the bot interface — no manual database setup required.

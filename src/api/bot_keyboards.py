@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
-from src.db.user_settings import ReminderRow
+from src.db.user_settings import MAX_REMINDERS, ReminderRow
 
 
 def build_timezone_keyboard(
@@ -76,7 +76,7 @@ def build_reminders_message(
                 )
             ]
         )
-    if len(reminders) < 5:
+    if len(reminders) < MAX_REMINDERS:
         buttons.append(
             [
                 InlineKeyboardButton(
